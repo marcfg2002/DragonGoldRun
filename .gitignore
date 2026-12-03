@@ -6,8 +6,19 @@
 /[Bb]uilds/
 /[Ll]ogs/
 /[Uu]serSettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Còpies i exportacions
+*.zip
+*.unitypackage
+*.apk
+*.aab
 
 # Fitxers de la solució (Visual Studio) que es generen sols
+.vs/
+.vscode/
+.idea/
 *.csproj
 *.sln
 *.suo
