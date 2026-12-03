@@ -20,6 +20,7 @@ public class ScriptPersonaje : MonoBehaviour
 
     private bool esInvulnerable = false;
     private bool controlBloqueado = false;
+    private bool partidaAcabada = false;
 
     [Header("Detección de suelo")]
     public float distanciaSuelo = 0.3f;
@@ -108,7 +109,7 @@ public class ScriptPersonaje : MonoBehaviour
             DragonFly df = FindObjectOfType<DragonFly>();
             if (df != null) dragonSceneObject = df.gameObject;
         }
-        if (GameManager.Instance != null && GameManager.Instance.cargandoDesdeSave)
+        if (esLocal && GameManager.Instance != null && GameManager.Instance.cargandoDesdeSave)
         {
             CargarJugador();
             StartCoroutine(ApagarBanderaCarga());
@@ -124,10 +125,14 @@ public class ScriptPersonaje : MonoBehaviour
     void Update()
     {
         if (!esLocal) return;
-        if (Input.GetKeyDown(KeyCode.G)) GuardarJugador();
-        if (Input.GetKeyDown(KeyCode.C)) CargarJugador();
+        // Guardar/carregar només en mode un jugador (en xarxa no té sentit)
+        if (GestorXarxa.Instance == null)
+        {
+            if (Input.GetKeyDown(KeyCode.G)) GuardarJugador();
+            if (Input.GetKeyDown(KeyCode.C)) CargarJugador();
+        }
 
-        if (Time.timeScale == 0f) return;
+        if (Time.timeScale == 0f || partidaAcabada) return;
 
         Vector2 origen = (Vector2)transform.position + Vector2.down * (col.radius);
         RaycastHit2D hit = Physics2D.Raycast(origen, Vector2.down, distanciaSuelo, capaSuelo);
@@ -276,26 +281,39 @@ public class ScriptPersonaje : MonoBehaviour
 
     public void MorirDefinitivo()
     {
+        // Evita que la mort s'executi més d'un cop (p. ex. si el jugador cau i rep un cop alhora)
+        if (partidaAcabada) return;
+        partidaAcabada = true;
+
         vidasActuales = 0;
         ActualizarTextoVidas();
-        
+
         if (GestorXarxa.Instance != null) GestorXarxa.Instance.EnviarDades("RIVAL_MORT");
-        
+
         StartCoroutine(HandleGameOver("GAME OVER"));
     }
 
+    // Multijugador: el rival ha mort o has arribat abans a les monedes
     public void Guanyar()
     {
+        AcabarPartida("HAS GUANYAT!");
+    }
+
+    // Multijugador: el rival ha arribat abans a les monedes
+    public void Perdre()
+    {
+        AcabarPartida("HAS PERDUT!");
+    }
+
+    private void AcabarPartida(string missatge)
+    {
+        if (partidaAcabada) return;
+        partidaAcabada = true;
+
         controlBloqueado = true;
-        rb.velocity = Vector2.zero;
-        
-        if (textoGameOver != null)
-        {
-            textoGameOver.text = "HAS GUANYAT!";
-            textoGameOver.gameObject.SetActive(true);
-        }
-        
-        Time.timeScale = 0f; 
+        if (rb != null) rb.velocity = Vector2.zero;
+
+        StartCoroutine(HandleGameOver(missatge));
     }
 
     public void Morir()
@@ -317,17 +335,9 @@ public class ScriptPersonaje : MonoBehaviour
         SceneManager.LoadScene("MainMenu");
     }
 
-    private IEnumerator HandleGameOver(string missatge)
+    void OnDestroy()
     {
-        if (textoGameOver != null)
-        {
-            textoGameOver.text = missatge;
-            textoGameOver.gameObject.SetActive(true);
-        }
-        Time.timeScale = 0f;
-        yield return new WaitForSecondsRealtime(tiempoEsperaGameOver);
-        Time.timeScale = 1f;
-        SceneManager.LoadScene("MainMenu");
+        if (texturaRoja != null) Destroy(texturaRoja);
     }
 
     void ActualizarTextoVidas()
@@ -366,14 +376,15 @@ public class ScriptPersonaje : MonoBehaviour
         string nuevoNombre = "Partida_" + timestamp;
 
         SistemaGuardado.GuardarPartida(datos, nuevoNombre);
-        GameManager.Instance.slotActual = nuevoNombre;
+        if (GameManager.Instance != null) GameManager.Instance.slotActual = nuevoNombre;
         Debug.Log("Partida Guardada: " + nuevoNombre);
     }
 
     public void CargarJugador()
     {
+        if (GameManager.Instance == null) return;
         string slot = GameManager.Instance.slotActual;
-        
+
         SistemaGuardado.CargarPartidaWeb(slot, (datos) => {
             if (datos != null)
             {

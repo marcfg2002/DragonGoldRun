@@ -5,9 +5,9 @@ using System.Collections.Generic;
 
 public static class SistemaGuardado
 {
-    public static string urlGuardar = "http://localhost/juego_api/guardar_partida.php";
-    public static string urlCargar = "http://localhost/juego_api/cargar_partida.php";
-    public static string urlListar = "http://localhost/juego_api/listar_partidas.php";
+    public static string urlGuardar = ApiConfig.Url("guardar_partida.php");
+    public static string urlCargar = ApiConfig.Url("cargar_partida.php");
+    public static string urlListar = ApiConfig.Url("listar_partidas.php");
 
     // GUARDAR PARTIDA EN EL SERVIDOR
     public static void GuardarPartida(DatosPartida datos, string nomArxiu)
@@ -15,7 +15,7 @@ public static class SistemaGuardado
         datos.nombreArchivo = nomArxiu;
         string json = JsonUtility.ToJson(datos, true);
 
-        if (GameManager.Instance.usuarioId != -1) {
+        if (GameManager.Instance != null && GameManager.Instance.usuarioId != -1) {
             GameManager.Instance.StartCoroutine(RutinaGuardarWeb(GameManager.Instance.usuarioId, nomArxiu, json));
         } else {
             Debug.LogWarning("¡Aviso! No hay usuario logeado. La partida NO se guardará en la nube.");
@@ -29,7 +29,7 @@ public static class SistemaGuardado
         form.AddField("nombre_archivo", nombreArchivo);
         form.AddField("datos_json", json);
 
-        UnityWebRequest www = UnityWebRequest.Post(urlGuardar, form);
+        using UnityWebRequest www = UnityWebRequest.Post(urlGuardar, form);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success) {
@@ -42,7 +42,7 @@ public static class SistemaGuardado
     // CARGAR PARTIDA DEL SERVIDOR
     public static void CargarPartidaWeb(string nomArxiu, System.Action<DatosPartida> callback)
     {
-        if (GameManager.Instance.usuarioId != -1) {
+        if (GameManager.Instance != null && GameManager.Instance.usuarioId != -1) {
             GameManager.Instance.StartCoroutine(RutinaCargarWeb(GameManager.Instance.usuarioId, nomArxiu, callback));
         } else {
             callback(null);
@@ -55,7 +55,7 @@ public static class SistemaGuardado
         form.AddField("usuario_id", usuarioId);
         form.AddField("nombre_archivo", nomArxiu);
 
-        UnityWebRequest www = UnityWebRequest.Post(urlCargar, form);
+        using UnityWebRequest www = UnityWebRequest.Post(urlCargar, form);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success && www.downloadHandler.text != "Error") {
@@ -69,7 +69,7 @@ public static class SistemaGuardado
     // LISTAR PARTIDAS DEL USUARIO
     public static void ObtenerTodasLasPartidasWeb(System.Action<List<DatosPartida>> callback)
     {
-        if (GameManager.Instance.usuarioId != -1) {
+        if (GameManager.Instance != null && GameManager.Instance.usuarioId != -1) {
             GameManager.Instance.StartCoroutine(RutinaListarWeb(GameManager.Instance.usuarioId, callback));
         } else {
             callback(new List<DatosPartida>());
@@ -81,7 +81,7 @@ public static class SistemaGuardado
         WWWForm form = new WWWForm();
         form.AddField("usuario_id", usuarioId);
 
-        UnityWebRequest www = UnityWebRequest.Post(urlListar, form);
+        using UnityWebRequest www = UnityWebRequest.Post(urlListar, form);
         yield return www.SendWebRequest();
 
         List<DatosPartida> lista = new List<DatosPartida>();

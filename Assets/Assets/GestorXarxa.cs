@@ -1,6 +1,7 @@
 using UnityEngine;
 using Unity.Networking.Transport;
 using Unity.Collections;
+using System.Globalization;
 using System.Text;
 using TMPro;
 
@@ -26,13 +27,29 @@ public class GestorXarxa : MonoBehaviour
     
     private Vector3 posDestiRival;
 
+    [Header("Xarxa")]
+    [Tooltip("Segons entre enviaments d'estat (0.05 = 20 cops per segon)")]
+    public float intervalEnviament = 0.05f;
+    private float properEnviament = 0f;
+
+    // Els números sempre viatgen amb punt decimal, sigui quin sigui l'idioma del sistema
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    static string F(float v) => v.ToString("0.###", Inv);
+    static float P(string s) => float.Parse(s, NumberStyles.Float, Inv);
+
     void Awake() 
     { 
         Instance = this; 
     }
 
+    void OnDisable()
+    {
+        if (Instance == this) Instance = null;
+    }
+
     public void IniciarHost()
     {
+        if (driver.IsCreated) driver.Dispose();
         driver = NetworkDriver.Create();
         var endpoint = NetworkEndpoint.AnyIpv4.WithPort(port);
         
@@ -54,9 +71,15 @@ public class GestorXarxa : MonoBehaviour
     {
         string ipNeta = inputIP.text.Replace("\u200B", "").Trim();
         if (string.IsNullOrEmpty(ipNeta)) return;
-        
+
+        if (!NetworkEndpoint.TryParse(ipNeta, port, out NetworkEndpoint endpoint))
+        {
+            Debug.LogWarning("Adreça IP no vàlida: " + ipNeta);
+            return;
+        }
+
+        if (driver.IsCreated) driver.Dispose();
         driver = NetworkDriver.Create();
-        var endpoint = NetworkEndpoint.Parse(ipNeta, port);
         conexio = driver.Connect(endpoint);
         esServidor = false;
         
@@ -121,8 +144,8 @@ public class GestorXarxa : MonoBehaviour
                 NativeArray<byte> rawData = new NativeArray<byte>(stream.Length, Allocator.Temp);
                 stream.ReadBytes(rawData);
                 string msg = Encoding.UTF8.GetString(rawData.ToArray());
-                ProcessarMissatge(msg);
                 rawData.Dispose();
+                ProcessarMissatgeSegur(msg);
             }
             else if (cmd == NetworkEvent.Type.Disconnect)
             {
@@ -131,12 +154,15 @@ public class GestorXarxa : MonoBehaviour
             }
         }
 
-        if (estaConnectat && conexio != default(NetworkConnection) && meuPersonatge != null)
+        if (estaConnectat && conexio != default(NetworkConnection) && meuPersonatge != null && Time.unscaledTime >= properEnviament)
         {
+            properEnviament = Time.unscaledTime + intervalEnviament;
+
             Animator anim = meuPersonatge.GetComponent<Animator>();
-            string dadesJugador = "POS|" + meuPersonatge.transform.position.x + "|" + meuPersonatge.transform.position.y + "|" + 
+            Vector3 p = meuPersonatge.transform.position;
+            string dadesJugador = "POS|" + F(p.x) + "|" + F(p.y) + "|" + 
                                   meuPersonatge.GetComponent<SpriteRenderer>().flipX + "|" +
-                                  anim.GetFloat("Speed") + "|" + anim.GetBool("Grounded");
+                                  F(anim.GetFloat("Speed")) + "|" + anim.GetBool("Grounded");
             EnviarDades(dadesJugador);
 
             if (esServidor) 
@@ -145,7 +171,7 @@ public class GestorXarxa : MonoBehaviour
                 if (e != null) 
                 {
                     bool flipE = e.GetComponent<SpriteRenderer>().flipX;
-                    EnviarDades("ENEM|" + e.transform.position.x + "|" + e.transform.position.y + "|" + flipE);
+                    EnviarDades("ENEM|" + F(e.transform.position.x) + "|" + F(e.transform.position.y) + "|" + flipE);
                 }
                 
                 DragonFly[] dragons = FindObjectsOfType<DragonFly>();
@@ -154,7 +180,7 @@ public class GestorXarxa : MonoBehaviour
                     string msgDracs = "DRAGS";
                     foreach(DragonFly d in dragons) 
                     {
-                        msgDracs += "|" + d.transform.position.x + "|" + d.transform.position.y + "|" + d.transform.localScale.x;
+                        msgDracs += "|" + F(d.transform.position.x) + "|" + F(d.transform.position.y) + "|" + F(d.transform.localScale.x);
                     }
                     EnviarDades(msgDracs);
                 }
@@ -186,6 +212,19 @@ public class GestorXarxa : MonoBehaviour
         rawData.Dispose();
     }
 
+    // Un missatge mal format no ha de tombar el joc: l'ignorem i ho registrem
+    void ProcessarMissatgeSegur(string msg)
+    {
+        try
+        {
+            ProcessarMissatge(msg);
+        }
+        catch (System.Exception ex) when (ex is System.FormatException || ex is System.IndexOutOfRangeException)
+        {
+            Debug.LogWarning("Missatge de xarxa ignorat (" + ex.GetType().Name + "): " + msg);
+        }
+    }
+
     void ProcessarMissatge(string msg) 
     {
         string[] d = msg.Split('|');
@@ -194,13 +233,13 @@ public class GestorXarxa : MonoBehaviour
         {
             if (jugadorRival == null) CrearRival();
             
-            posDestiRival = new Vector3(float.Parse(d[1]), float.Parse(d[2]), 0);
+            posDestiRival = new Vector3(P(d[1]), P(d[2]), 0);
             jugadorRival.GetComponent<SpriteRenderer>().flipX = bool.Parse(d[3]);
             
             Animator a = jugadorRival.GetComponent<Animator>();
             if (a != null) 
             { 
-                a.SetFloat("Speed", float.Parse(d[4])); 
+                a.SetFloat("Speed", P(d[4])); 
                 a.SetBool("Grounded", bool.Parse(d[5])); 
             }
         }
@@ -213,9 +252,14 @@ public class GestorXarxa : MonoBehaviour
             if (jugadorRival != null) Destroy(jugadorRival); 
             if (meuPersonatge != null) meuPersonatge.Guanyar(); 
         }
+        else if (d[0] == "VICTORIA") 
+        {
+            // El rival ha arribat primer a les monedes
+            if (meuPersonatge != null) meuPersonatge.Perdre();
+        }
         else if (d[0] == "COIN") 
         {
-            Vector2 posMoneda = new Vector2(float.Parse(d[1]), float.Parse(d[2]));
+            Vector2 posMoneda = new Vector2(P(d[1]), P(d[2]));
             DestruirMoneda(posMoneda);
         }
         else if (d[0] == "KILL_ENEM" && esServidor) 
@@ -228,7 +272,7 @@ public class GestorXarxa : MonoBehaviour
             Enemigo e = FindObjectOfType<Enemigo>();
             if (e != null) 
             {
-                e.posDestiXarxa = new Vector3(float.Parse(d[1]), float.Parse(d[2]), 0);
+                e.posDestiXarxa = new Vector3(P(d[1]), P(d[2]), 0);
                 e.GetComponent<SpriteRenderer>().flipX = bool.Parse(d[3]);
             }
         }
@@ -240,8 +284,8 @@ public class GestorXarxa : MonoBehaviour
             {
                 if (idx + 2 < d.Length)
                 {
-                    dragons[i].posDestiXarxa = new Vector3(float.Parse(d[idx]), float.Parse(d[idx+1]), 0);
-                    dragons[i].scaleXDesti = float.Parse(d[idx+2]);
+                    dragons[i].posDestiXarxa = new Vector3(P(d[idx]), P(d[idx+1]), 0);
+                    dragons[i].scaleXDesti = P(d[idx+2]);
                     idx += 3;
                 }
             }
@@ -288,5 +332,9 @@ public class GestorXarxa : MonoBehaviour
     void OnDestroy() 
     { 
         if (driver.IsCreated) driver.Dispose(); 
+        if (Instance == this) Instance = null;
     }
+
+    // Per a altres scripts: posició amb punt decimal per enviar per xarxa
+    public static string FormatarNumero(float v) => F(v);
 }

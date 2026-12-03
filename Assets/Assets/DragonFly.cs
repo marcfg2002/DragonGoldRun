@@ -33,6 +33,9 @@ public class DragonFly : MonoBehaviour
         
         posDestiXarxa = transform.position;
         scaleXDesti = transform.localScale.x;
+
+        // En mode un jugador no hi ha xarxa que ens activi: el drac vola des del principi
+        if (GestorXarxa.Instance == null) activo = true;
     }
 
     void Update()

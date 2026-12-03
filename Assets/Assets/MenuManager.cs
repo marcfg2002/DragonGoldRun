@@ -25,8 +25,14 @@ public class MenuManager : MonoBehaviour
     public TMP_Text textoRanking;   
     public string urlRanking = "http://localhost/juego_api/ranking.php";
 
-void Start()
+    void Start()
     {
+        if (GameManager.Instance == null)
+        {
+            Debug.LogError("MenuManager: no hi ha GameManager a l'escena.");
+            return;
+        }
+
         if (GameManager.Instance.usuarioId != -1)
         {
             if (panelAuth) panelAuth.SetActive(false);
@@ -62,7 +68,7 @@ void Start()
     {
         GameManager.Instance.ReiniciarDatosParaNuevaPartida();
         GameManager.Instance.cargandoDesdeSave = false;
-        SceneManager.LoadScene("Nivel1");
+        SceneManager.LoadScene("Level1");
     }
 
     public void CargarNivelEspecifico(string nombreEscena)
@@ -146,7 +152,7 @@ void Start()
     {
         if (textoRanking != null) textoRanking.text = "Cargando ranking...";
         
-        UnityWebRequest www = UnityWebRequest.Get(urlRanking);
+        using UnityWebRequest www = UnityWebRequest.Get(urlRanking);
         yield return www.SendWebRequest();
 
         if (www.result != UnityWebRequest.Result.Success)

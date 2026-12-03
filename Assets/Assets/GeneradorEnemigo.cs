@@ -12,10 +12,20 @@ public class GeneradorEnemigo : MonoBehaviour
 
     void Start()
     {
+        if (prefabEnemigo == null)
+        {
+            Debug.LogError("GeneradorEnemigo: falta assignar prefabEnemigo a l'Inspector.");
+            enabled = false;
+            return;
+        }
+
+        // En mode un jugador no hi ha xarxa que ens activi: comencem directament
+        if (GestorXarxa.Instance == null) Activar();
     }
 
     public void Activar()
     {
+        if (!enabled) return;
         if (GameManager.Instance != null && GameManager.Instance.cargandoDesdeSave) return;
         StartCoroutine(GenerarConRetraso(retrasoInicial));
     }

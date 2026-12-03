@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 public class SlotUI : MonoBehaviour
 {
-    [Header("Textos del Botón")]
+    [Header("Textos del BotÃ³n")]
     public TMP_Text textoNivel;  
     public TMP_Text textoFecha;  
     public TMP_Text textoStats;  

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using TMPro;
 
 public class MonedasManager : MonoBehaviour
@@ -13,12 +14,20 @@ public class MonedasManager : MonoBehaviour
     public TMP_Text textoMonedas;
     public int monedas = 0;
 
+    [Header("Objectiu")]
+    public int monedasParaGanar = 40;
+
     public bool activo = false;
     private int oleada = 0;
+    private bool objetivoCumplido = false;
 
     void Start()
     {
         ActualizarTexto();
+
+        // En mode un jugador no hi ha xarxa que ens activi: comencem directament.
+        // Si es carrega una partida, el jugador substitueix aquestes monedes per les guardades.
+        if (GestorXarxa.Instance == null) Activar();
     }
 
     public void Activar()
@@ -61,12 +70,33 @@ public class MonedasManager : MonoBehaviour
 
         if (GameManager.Instance != null) GameManager.Instance.VerificarRecordMonedas(monedas);
 
-        if (monedas >= 40)
+        if (monedas >= monedasParaGanar && !objetivoCumplido)
         {
-            Debug.Log("40 Monedas conseguidas! Has guanyat!");
-            GestorXarxa.Instance.EnviarDades("VICTORIA|JO");
-            if (GameManager.Instance != null) GameManager.Instance.DesbloquearSiguienteNivel(1);
+            objetivoCumplido = true;
+
+            if (GestorXarxa.Instance != null)
+            {
+                // Multijugador: el primer a arribar guanya i el rival perd
+                Debug.Log(monedasParaGanar + " monedes aconseguides! Has guanyat!");
+                GestorXarxa.Instance.EnviarDades("VICTORIA|JO");
+                ScriptPersonaje jugador = BuscarJugadorLocal();
+                if (jugador != null) jugador.Guanyar();
+            }
+            else if (GameManager.Instance != null)
+            {
+                // Un jugador: desbloqueja el nivell següent (Level1 = índex 1, Level2 = índex 2)
+                GameManager.Instance.DesbloquearSiguienteNivel(SceneManager.GetActiveScene().buildIndex);
+            }
         }
+    }
+
+    ScriptPersonaje BuscarJugadorLocal()
+    {
+        foreach (ScriptPersonaje p in FindObjectsOfType<ScriptPersonaje>())
+        {
+            if (p.esLocal) return p;
+        }
+        return null;
     }
 
     public void ActualizarTexto()
@@ -86,8 +116,11 @@ public class MonedaSimple : MonoBehaviour
             ScriptPersonaje sp = other.GetComponent<ScriptPersonaje>();
             if (sp != null && sp.esLocal)
             {
-                manager.SumarMonedaLocal();
-                GestorXarxa.Instance.EnviarDades("COIN|" + transform.position.x + "|" + transform.position.y);
+                if (manager != null) manager.SumarMonedaLocal();
+                if (GestorXarxa.Instance != null)
+                {
+                    GestorXarxa.Instance.EnviarDades("COIN|" + GestorXarxa.FormatarNumero(transform.position.x) + "|" + GestorXarxa.FormatarNumero(transform.position.y));
+                }
                 Destroy(gameObject);
             }
         }

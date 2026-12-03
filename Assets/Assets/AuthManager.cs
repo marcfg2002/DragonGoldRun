@@ -22,12 +22,30 @@ public class AuthManager : MonoBehaviour
 
     public void BotonRegistrar()
     {
-        StartCoroutine(RutinaRegistro(inputEmail.text, inputPassword.text));
+        if (!CamposValidos()) return;
+        StartCoroutine(RutinaRegistro(inputEmail.text.Trim(), inputPassword.text));
     }
 
     public void BotonLogin()
     {
-        StartCoroutine(RutinaLogin(inputEmail.text, inputPassword.text));
+        if (!CamposValidos()) return;
+        StartCoroutine(RutinaLogin(inputEmail.text.Trim(), inputPassword.text));
+    }
+
+    bool CamposValidos()
+    {
+        string email = inputEmail.text.Trim();
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(inputPassword.text))
+        {
+            textoMensaje.text = "Introduce el email y la contraseña.";
+            return false;
+        }
+        if (!email.Contains("@") || email.StartsWith("@") || email.EndsWith("@"))
+        {
+            textoMensaje.text = "El email no es válido.";
+            return false;
+        }
+        return true;
     }
 
     IEnumerator RutinaRegistro(string email, string pass)
@@ -36,7 +54,7 @@ public class AuthManager : MonoBehaviour
         form.AddField("email", email);
         form.AddField("password", pass);
 
-        UnityWebRequest www = UnityWebRequest.Post(urlRegistro, form);
+        using UnityWebRequest www = UnityWebRequest.Post(urlRegistro, form);
         yield return www.SendWebRequest();
 
         if (www.result != UnityWebRequest.Result.Success)
@@ -63,7 +81,7 @@ public class AuthManager : MonoBehaviour
         form.AddField("email", email);
         form.AddField("password", pass);
 
-        UnityWebRequest www = UnityWebRequest.Post(urlLogin, form);
+        using UnityWebRequest www = UnityWebRequest.Post(urlLogin, form);
         yield return www.SendWebRequest();
 
         if (www.result != UnityWebRequest.Result.Success)
@@ -75,12 +93,17 @@ public class AuthManager : MonoBehaviour
             string respuesta = www.downloadHandler.text;
             string[] datos = respuesta.Split(',');
 
-           if (datos[0] == "Exito")
+            // Resposta esperada: "Exito,<id>,<nivell>,<record>"
+            if (datos[0] == "Exito" && datos.Length >= 4
+                && int.TryParse(datos[1], out int id)
+                && int.TryParse(datos[2], out int nivel)
+                && int.TryParse(datos[3], out int record)
+                && GameManager.Instance != null)
             {
-                GameManager.Instance.usuarioId = int.Parse(datos[1]);
+                GameManager.Instance.usuarioId = id;
                 GameManager.Instance.usuarioEmail = email;
-                GameManager.Instance.nivelMaximoDesbloqueado = int.Parse(datos[2]);
-                GameManager.Instance.maxMonedasRecord = int.Parse(datos[3]);
+                GameManager.Instance.nivelMaximoDesbloqueado = nivel;
+                GameManager.Instance.maxMonedasRecord = record;
 
                 PlayerPrefs.SetInt("NivelMaximoDesbloqueado", GameManager.Instance.nivelMaximoDesbloqueado);
                 PlayerPrefs.SetInt("MaxMonedasRecord", GameManager.Instance.maxMonedasRecord);

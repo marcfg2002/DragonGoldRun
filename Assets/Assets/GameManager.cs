@@ -5,7 +5,7 @@ public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
-    [Header("Gesti�n de Partidas")]
+    [Header("Gestión de Partidas")]
     public string slotActual = "Slot1";
     public bool cargandoDesdeSave = false;
 
@@ -18,10 +18,10 @@ public class GameManager : MonoBehaviour
     public int cantidadTotalNiveles = 2;
     public int monedasGlobales = 0;
 
-    [Header("R�cord")]
+    [Header("Récord")]
     public int maxMonedasRecord = 0;
 
-    [Header("Configuraci�n Audio")]
+    [Header("Configuración Audio")]
     public float volumenMusica = 1f;
 
     private void Awake()
@@ -65,7 +65,7 @@ public class GameManager : MonoBehaviour
         form.AddField("id", id);
         form.AddField("puntos", puntos);
 
-        UnityWebRequest www = UnityWebRequest.Post("http://localhost/juego_api/actualizar_score.php", form);
+        using UnityWebRequest www = UnityWebRequest.Post(ApiConfig.Url("actualizar_score.php"), form);
         yield return www.SendWebRequest();
         
         if (www.result == UnityWebRequest.Result.Success) {
@@ -95,7 +95,7 @@ public class GameManager : MonoBehaviour
 
         nivelMaximoDesbloqueado = PlayerPrefs.GetInt("NivelMaximoDesbloqueado", 1);
     }
-public void DesbloquearSiguienteNivel(int nivelCompletado)
+    public void DesbloquearSiguienteNivel(int nivelCompletado)
     {
         int siguienteNivel = nivelCompletado + 1;
 
@@ -121,7 +121,7 @@ public void DesbloquearSiguienteNivel(int nivelCompletado)
         form.AddField("id", id);
         form.AddField("nivel", nivel);
 
-        UnityWebRequest www = UnityWebRequest.Post("http://localhost/juego_api/actualizar_nivel.php", form);
+        using UnityWebRequest www = UnityWebRequest.Post(ApiConfig.Url("actualizar_nivel.php"), form);
         yield return www.SendWebRequest();
         
         if (www.result == UnityWebRequest.Result.Success) {

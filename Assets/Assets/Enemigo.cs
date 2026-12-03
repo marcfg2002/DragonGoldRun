@@ -84,7 +84,7 @@ public class Enemigo : MonoBehaviour
             }
             
             MorirPerXarxa();
-            GestorXarxa.Instance.EnviarDades("KILL_ENEM");
+            if (GestorXarxa.Instance != null) GestorXarxa.Instance.EnviarDades("KILL_ENEM");
         }
         else
         {
