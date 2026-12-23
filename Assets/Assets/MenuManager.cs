@@ -23,7 +23,6 @@ public class MenuManager : MonoBehaviour
     [Header("Panel Ranking")] 
     public GameObject panelRanking; 
     public TMP_Text textoRanking;   
-    public string urlRanking = "http://localhost/juego_api/ranking.php";
 
     void Start()
     {
@@ -152,7 +151,7 @@ public class MenuManager : MonoBehaviour
     {
         if (textoRanking != null) textoRanking.text = "Cargando ranking...";
         
-        using UnityWebRequest www = UnityWebRequest.Get(urlRanking);
+        using UnityWebRequest www = UnityWebRequest.Get(ApiConfig.Url("ranking.php"));
         yield return www.SendWebRequest();
 
         if (www.result != UnityWebRequest.Result.Success)

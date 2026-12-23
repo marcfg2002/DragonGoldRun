@@ -61,7 +61,7 @@ Assets/Assets/
 └── CameraShake.cs, TitleScaler.cs, SlotUI.cs, ControladorMusicaLocal.cs …
 ```
 
-**Multiplayer protocol.** Peers exchange small text messages (`POS`, `ENEM`, `DRAGS`, `COIN`, `HIT`, `KILL_ENEM`, `RIVAL_MORT`, `VICTORIA`) about 20 times per second. The host is the authority for enemies and the dragon, and the client interpolates their positions. Numbers always use a `.` decimal separator, so players with different system languages can play together.
+**Multiplayer protocol.** Peers exchange small text messages (`POS`, `ENEM`, `DRAGS`, `COIN`, `HIT`, `KILL_ENEM`, `RIVAL_MORT`, `VICTORIA`) about 20 times per second. The host is the authority for enemies and the dragon, and the client interpolates their positions. Positions are sent unreliably (a lost one is corrected by the next), while coins, hits, kills and the result use a reliable channel. Numbers always use a `.` decimal separator, so players with different system languages can play together.
 
 ## 🚀 Run it
 
@@ -71,7 +71,7 @@ Assets/Assets/
 
 ### Web API (accounts, saves and ranking)
 
-The game expects a PHP API at `http://localhost/juego_api/` (change it in `ApiConfig.cs`), for example with XAMPP. Endpoints used:
+The game expects a PHP API at `http://localhost/juego_api/`, for example with XAMPP. To use another server, change `BaseUrl` in `ApiConfig.cs`: login, saves and ranking all read it from there. Endpoints used:
 
 `registro.php` · `login.php` · `guardar_partida.php` · `cargar_partida.php` · `listar_partidas.php` · `actualizar_score.php` · `actualizar_nivel.php` · `ranking.php`
 
@@ -87,4 +87,8 @@ Without the API you can still play the levels; accounts, cloud saves and the ran
 - Fixed a duplicated method that stopped the project from compiling
 - Brought back single-player mode: after the multiplayer update, coins, enemies and the dragon only started in network games
 - Made the multiplayer sync more robust and added a proper win/lose screen
+- Coins, hits and the final result can no longer get lost on the network, which could leave one player without the win/lose screen
+- If the rival leaves mid-game, the player who stays wins right away. A third player can't take the rival's place.
+- `ApiConfig.cs` now also changes the server for login, registration and ranking (they had their own fixed address)
+- Saving during GAME OVER created a save with 0 lives that made you immortal, and saving just after killing the enemy left the level without enemies
 - Removed a 29 MB outdated `Assets.zip` backup and the Visual Studio cache from the repo

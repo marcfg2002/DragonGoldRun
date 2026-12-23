@@ -49,6 +49,10 @@ public class MonedasManager : MonoBehaviour
     void GenerarMonedas()
     {
         oleada++;
+
+        // La llavor fa que els dos jugadors de xarxa tinguin les mateixes monedes. En acabar es recupera
+        // l'estat anterior: si no, també es repetien igual a cada partida les boles de foc.
+        Random.State estatAnterior = Random.state;
         Random.InitState(oleada * 12345);
 
         for (int i = 0; i < cantidadMonedas; i++)
@@ -61,6 +65,8 @@ public class MonedasManager : MonoBehaviour
             moneda.tag = "Moneda";
             moneda.AddComponent<MonedaSimple>().manager = this;
         }
+
+        Random.state = estatAnterior;
     }
 
     public void SumarMonedaLocal()

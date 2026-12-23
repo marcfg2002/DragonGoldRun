@@ -11,6 +11,9 @@ public class GestorXarxa : MonoBehaviour
     public ushort port = 5701;
 
     NetworkDriver driver;
+    // Per als esdeveniments que no es poden perdre (monedes, cops, victòria). Les posicions van sense garantia:
+    // se n'envien 20 per segon i, si se'n perd una, la següent ja la corregeix.
+    NetworkPipeline canalFiable;
     NetworkConnection conexio;
     public bool esServidor = false; 
     bool estaConnectat = false;
@@ -47,10 +50,19 @@ public class GestorXarxa : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    public void IniciarHost()
+    // Tots dos jugadors han de crear els mateixos canals i en el mateix ordre
+    void CrearDriver()
     {
         if (driver.IsCreated) driver.Dispose();
         driver = NetworkDriver.Create();
+        canalFiable = driver.CreatePipeline(typeof(ReliableSequencedPipelineStage));
+        conexio = default(NetworkConnection);
+        estaConnectat = false;
+    }
+
+    public void IniciarHost()
+    {
+        CrearDriver();
         var endpoint = NetworkEndpoint.AnyIpv4.WithPort(port);
         
         if (driver.Bind(endpoint) != 0) 
@@ -78,8 +90,7 @@ public class GestorXarxa : MonoBehaviour
             return;
         }
 
-        if (driver.IsCreated) driver.Dispose();
-        driver = NetworkDriver.Create();
+        CrearDriver();
         conexio = driver.Connect(endpoint);
         esServidor = false;
         
@@ -118,6 +129,12 @@ public class GestorXarxa : MonoBehaviour
             NetworkConnection c;
             while ((c = driver.Accept()) != default(NetworkConnection)) 
             { 
+                // La partida és d'un contra un: un tercer jugador substituïa el rival
+                if (estaConnectat)
+                {
+                    c.Disconnect(driver);
+                    continue;
+                }
                 conexio = c; 
                 estaConnectat = true; 
                 Debug.Log("RIVAL CONNECTAT!");
@@ -149,8 +166,17 @@ public class GestorXarxa : MonoBehaviour
             }
             else if (cmd == NetworkEvent.Type.Disconnect)
             {
+                if (con != conexio) continue; // un tercer jugador rebutjat, no el rival
+                bool jugavem = estaConnectat;
                 estaConnectat = false;
+                conexio = default(NetworkConnection);
                 Debug.Log("S'ha perdut la connexió.");
+                // Si el rival marxa a mitja partida, la guanya qui es queda (si ja s'havia acabat, no fa res)
+                if (jugavem)
+                {
+                    if (jugadorRival != null) Destroy(jugadorRival);
+                    if (meuPersonatge != null) meuPersonatge.Guanyar();
+                }
             }
         }
 
@@ -163,7 +189,7 @@ public class GestorXarxa : MonoBehaviour
             string dadesJugador = "POS|" + F(p.x) + "|" + F(p.y) + "|" + 
                                   meuPersonatge.GetComponent<SpriteRenderer>().flipX + "|" +
                                   F(anim.GetFloat("Speed")) + "|" + anim.GetBool("Grounded");
-            EnviarDades(dadesJugador);
+            EnviarDades(dadesJugador, false);
 
             if (esServidor) 
             {
@@ -171,7 +197,7 @@ public class GestorXarxa : MonoBehaviour
                 if (e != null) 
                 {
                     bool flipE = e.GetComponent<SpriteRenderer>().flipX;
-                    EnviarDades("ENEM|" + F(e.transform.position.x) + "|" + F(e.transform.position.y) + "|" + flipE);
+                    EnviarDades("ENEM|" + F(e.transform.position.x) + "|" + F(e.transform.position.y) + "|" + flipE, false);
                 }
                 
                 DragonFly[] dragons = FindObjectsOfType<DragonFly>();
@@ -182,7 +208,7 @@ public class GestorXarxa : MonoBehaviour
                     {
                         msgDracs += "|" + F(d.transform.position.x) + "|" + F(d.transform.position.y) + "|" + F(d.transform.localScale.x);
                     }
-                    EnviarDades(msgDracs);
+                    EnviarDades(msgDracs, false);
                 }
             }
         }
@@ -201,11 +227,16 @@ public class GestorXarxa : MonoBehaviour
         obj.GetComponent<SpriteRenderer>().sortingOrder = 10;
     }
 
-    public void EnviarDades(string msg) 
+    public void EnviarDades(string msg, bool fiable = true) 
     {
-        if (!driver.IsCreated || conexio == default(NetworkConnection)) return;
+        if (!driver.IsCreated || !estaConnectat) return;
         
-        driver.BeginSend(conexio, out var writer);
+        int error = driver.BeginSend(fiable ? canalFiable : NetworkPipeline.Null, conexio, out var writer);
+        if (error != 0)
+        {
+            Debug.LogWarning("No s'ha pogut enviar \"" + msg + "\" (error " + error + ").");
+            return;
+        }
         NativeArray<byte> rawData = new NativeArray<byte>(Encoding.UTF8.GetBytes(msg), Allocator.Temp);
         writer.WriteBytes(rawData);
         driver.EndSend(writer);
@@ -319,19 +350,29 @@ public class GestorXarxa : MonoBehaviour
     void DestruirMoneda(Vector2 p) 
     {
         GameObject[] llistaMonedes = GameObject.FindGameObjectsWithTag("Moneda");
+        GameObject mesPropera = null;
+        float distanciaMinima = 1f;
         foreach (GameObject m in llistaMonedes) 
         {
-            if (Vector2.Distance(m.transform.position, p) < 1f) 
+            float distancia = Vector2.Distance(m.transform.position, p);
+            if (distancia < distanciaMinima) 
             { 
-                Destroy(m); 
-                break; 
+                mesPropera = m;
+                distanciaMinima = distancia;
             }
         }
+        if (mesPropera != null) Destroy(mesPropera);
     }
 
     void OnDestroy() 
     { 
-        if (driver.IsCreated) driver.Dispose(); 
+        if (driver.IsCreated)
+        {
+            // Avisa el rival abans de tancar: si no, triga uns 30 segons a saber que has marxat
+            if (conexio.IsCreated) conexio.Disconnect(driver);
+            driver.ScheduleUpdate().Complete();
+            driver.Dispose();
+        }
         if (Instance == this) Instance = null;
     }
 

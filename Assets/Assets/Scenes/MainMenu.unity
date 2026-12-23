@@ -524,7 +524,6 @@ MonoBehaviour:
   contenedorLista: {fileID: 1326792780}
   panelRanking: {fileID: 1562542438}
   textoRanking: {fileID: 1497819975}
-  urlRanking: http://localhost/juego_api/ranking.php
 --- !u!4 &150455008
 Transform:
   m_ObjectHideFlags: 0
@@ -552,8 +551,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3879c5318d5aa7842a0459e0068c4e4e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  urlRegistro: http://localhost/juego_api/registro.php
-  urlLogin: http://localhost/juego_api/login.php
   inputEmail: {fileID: 873220202}
   inputPassword: {fileID: 458063666}
   textoMensaje: {fileID: 1855596008}

@@ -125,14 +125,16 @@ public class ScriptPersonaje : MonoBehaviour
     void Update()
     {
         if (!esLocal) return;
+        // Primer es mira si s'ha acabat: guardar durant el GAME OVER desava una partida amb 0 vides,
+        // i en carregar-la el jugador era immortal
+        if (Time.timeScale == 0f || partidaAcabada) return;
+
         // Guardar/carregar només en mode un jugador (en xarxa no té sentit)
         if (GestorXarxa.Instance == null)
         {
             if (Input.GetKeyDown(KeyCode.G)) GuardarJugador();
             if (Input.GetKeyDown(KeyCode.C)) CargarJugador();
         }
-
-        if (Time.timeScale == 0f || partidaAcabada) return;
 
         Vector2 origen = (Vector2)transform.position + Vector2.down * (col.radius);
         RaycastHit2D hit = Physics2D.Raycast(origen, Vector2.down, distanciaSuelo, capaSuelo);
@@ -166,6 +168,7 @@ public class ScriptPersonaje : MonoBehaviour
             else if (Input.GetKeyDown(KeyCode.Space) && saltosHechos > 0 && saltosHechos < maxSaltos)
             {
                 Saltar();
+                jumpBufferCounter = 0f; // aquest salt ja s'ha fet servir: que no es repeteixi en tocar a terra
             }
 
             if (Input.GetKeyUp(KeyCode.Space) && rb.velocity.y > 0f)
@@ -386,9 +389,12 @@ public class ScriptPersonaje : MonoBehaviour
         string slot = GameManager.Instance.slotActual;
 
         SistemaGuardado.CargarPartidaWeb(slot, (datos) => {
+            // La resposta pot arribar quan ja s'ha canviat d'escena o s'ha acabat la partida
+            if (this == null || partidaAcabada) return;
             if (datos != null)
             {
-                this.vidasActuales = datos.vida;
+                // Les partides desades amb 0 vides (versions anteriors) es recuperen amb 1
+                this.vidasActuales = Mathf.Clamp(datos.vida, 1, vidasMaximas);
                 ActualizarTextoVidas();
                 transform.position = new Vector3(datos.posX, datos.posY, datos.posZ);
 
@@ -425,6 +431,13 @@ public class ScriptPersonaje : MonoBehaviour
                         Enemigo script = nouEnemic.GetComponent<Enemigo>();
                         if (script != null) script.spawner = FindObjectOfType<GeneradorEnemigo>();
                     }
+                }
+
+                // Si es va guardar just quan l'enemic havia mort, en surt un de nou: si no, no en tornava a sortir cap
+                if (datos.posicionesEnemigos.Count == 0)
+                {
+                    GeneradorEnemigo generador = FindObjectOfType<GeneradorEnemigo>();
+                    if (generador != null) generador.SolicitarReaparicion();
                 }
 
                 if (prefabMoneda != null)

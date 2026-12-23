@@ -5,11 +5,6 @@ using TMPro;
 
 public class AuthManager : MonoBehaviour
 {
-    [Header("Rutas del Servidor")]
-
-    public string urlRegistro = "http://localhost/juego_api/registro.php";
-    public string urlLogin = "http://localhost/juego_api/login.php";
-
     [Header("Referencias UI")]
     public TMP_InputField inputEmail;
     public TMP_InputField inputPassword;
@@ -54,7 +49,7 @@ public class AuthManager : MonoBehaviour
         form.AddField("email", email);
         form.AddField("password", pass);
 
-        using UnityWebRequest www = UnityWebRequest.Post(urlRegistro, form);
+        using UnityWebRequest www = UnityWebRequest.Post(ApiConfig.Url("registro.php"), form);
         yield return www.SendWebRequest();
 
         if (www.result != UnityWebRequest.Result.Success)
@@ -63,7 +58,7 @@ public class AuthManager : MonoBehaviour
         }
         else
         {
-            string respuesta = www.downloadHandler.text;
+            string respuesta = www.downloadHandler.text.Trim();
             if (respuesta == "Exito")
             {
                 textoMensaje.text = "¡Registro completado! Ahora inicia sesión.";
@@ -81,7 +76,7 @@ public class AuthManager : MonoBehaviour
         form.AddField("email", email);
         form.AddField("password", pass);
 
-        using UnityWebRequest www = UnityWebRequest.Post(urlLogin, form);
+        using UnityWebRequest www = UnityWebRequest.Post(ApiConfig.Url("login.php"), form);
         yield return www.SendWebRequest();
 
         if (www.result != UnityWebRequest.Result.Success)
@@ -90,7 +85,7 @@ public class AuthManager : MonoBehaviour
         }
         else
         {
-            string respuesta = www.downloadHandler.text;
+            string respuesta = www.downloadHandler.text.Trim();
             string[] datos = respuesta.Split(',');
 
             // Resposta esperada: "Exito,<id>,<nivell>,<record>"
